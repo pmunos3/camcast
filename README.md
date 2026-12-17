@@ -75,7 +75,11 @@ Common flags: `--port`, `--bind`, `--device`, `--width`, `--height`, `--fps`,
 `--device` takes a platform-native identifier — on Linux a node path
 (`/dev/video0`, as printed by `camcast devices`), on Windows the exact
 DirectShow name, on macOS the AVFoundation index. Names are not resolved
-to paths on Linux; pass the node.
+to paths on Linux; pass the node. For services that must survive reboots,
+prefer the stable symlink over the raw node — `/dev/videoN` numbering
+shifts when other video devices (e.g. v4l2loopback) enumerate first:
+`--device /dev/v4l/by-id/<serial>-video-index0` (list with
+`ls /dev/v4l/by-id/`).
 
 ## Security & exposure
 
