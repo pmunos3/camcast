@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Camcast
+Comment=Serve a USB camera as an IP webcam
+Exec=camcast run
+Icon=camcast
+Terminal=false
+Categories=AudioVideo;Video;Network;
+Keywords=camera;webcam;stream;mjpeg;hls;
+StartupNotify=false

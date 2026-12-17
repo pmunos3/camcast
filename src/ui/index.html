@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>camcast — control room</title>
+<style>
+  :root {
+    --bg: #0d1017; --panel: #151a24; --panel2: #1b2130; --line: #2a3245;
+    --fg: #e6e9f0; --dim: #8b93a7; --accent: #4cc2ff; --good: #3fb950;
+    --warn: #d29922; --bad: #f85149; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+           border-bottom: 1px solid var(--line); background: var(--panel);
+           position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
+  .logo { font-weight: 700; font-size: 17px; letter-spacing: .5px; }
+  .logo span { color: var(--accent); }
+  .pill { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-family: var(--mono);
+          border: 1px solid var(--line); color: var(--dim); background: var(--panel2); }
+  .pill.live { color: var(--good); border-color: var(--good); }
+  .pill.err  { color: var(--bad);  border-color: var(--bad); }
+  .pill.rec  { color: #fff; background: var(--bad); border-color: var(--bad); }
+  main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+         gap: 16px; padding: 16px; max-width: 1400px; margin: 0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  h2 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--dim); }
+  video, .streambox { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 8px;
+                      object-fit: contain; display: block; }
+  .streambox img { width: 100%; height: 100%; object-fit: contain; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  button, select, input[type=number], input[type=text], input[type=password] {
+    background: var(--panel2); color: var(--fg); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 10px; font: inherit; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #04121c; border-color: var(--accent); font-weight: 600; }
+  button.danger-on { background: var(--bad); color: #fff; border-color: var(--bad); }
+  button:disabled { opacity: .45; cursor: default; }
+  label.f { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--dim); }
+  label.f.inline { flex-direction: row; align-items: center; gap: 6px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin-top: 12px; }
+  .stat { background: var(--panel2); border-radius: 8px; padding: 8px 10px; text-align: center; }
+  .stat b { display: block; font-size: 18px; font-family: var(--mono); }
+  .stat i { font-style: normal; font-size: 11px; color: var(--dim); }
+  #motionLog { list-style: none; margin: 8px 0 0; padding: 0; max-height: 180px; overflow-y: auto;
+               font-family: var(--mono); font-size: 12px; }
+  #motionLog li { padding: 3px 6px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; }
+  #motionLog .score { color: var(--warn); }
+  .files { list-style: none; margin: 8px 0 0; padding: 0; max-height: 220px; overflow-y: auto; font-size: 13px; }
+  .files li { padding: 4px 6px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .files a { color: var(--accent); text-decoration: none; word-break: break-all; }
+  .files .size { color: var(--dim); font-family: var(--mono); font-size: 11px; white-space: nowrap; }
+  code.snap, .urlrow { font-family: var(--mono); font-size: 12px; background: var(--panel2);
+                       border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px;
+                       display: block; width: 100%; overflow-x: auto; white-space: nowrap; }
+  .urlrow { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+  .urlrow code { flex: 1; overflow-x: auto; }
+  #qrImg { width: 148px; height: 148px; image-rendering: pixelated; background: #fff; border-radius: 6px; }
+  .qrbox { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+           background: var(--panel2); border: 1px solid var(--accent); color: var(--fg);
+           padding: 8px 16px; border-radius: 8px; opacity: 0; transition: opacity .25s; z-index: 50; }
+  .toast.show { opacity: 1; }
+  input[type=range] { accent-color: var(--accent); }
+  .hint { color: var(--dim); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">cam<span>cast</span></div>
+  <span class="pill" id="statePill">connecting…</span>
+  <span class="pill" id="recPill" style="display:none">● REC</span>
+  <span style="flex:1"></span>
+  <label class="f inline hint">access token
+    <input type="password" id="tokInput" placeholder="(none)" style="width:130px">
+  </label>
+  <button id="tokSave">save</button>
+</header>
+
+<main>
+  <!-- ============ left column: live view ============ -->
+  <div>
+    <section>
+      <h2>live view</h2>
+      <div class="streambox"><img id="streamImg" alt="camera stream"></div>
+      <div class="row">
+        <button id="btnSnap">📸 snapshot</button>
+        <button id="btnRec">⏺ record</button>
+        <button id="btnReloadStream">↻ reconnect stream</button>
+        <span style="flex:1"></span>
+        <span class="hint" id="streamHint">mjpeg · auto-reconnect</span>
+      </div>
+      <div class="stats">
+        <div class="stat"><b id="stFps">–</b><i>fps out</i></div>
+        <div class="stat"><b id="stKbps">–</b><i>kb/s</i></div>
+        <div class="stat"><b id="stViewers">–</b><i>viewers</i></div>
+        <div class="stat"><b id="stUptime">–</b><i>uptime</i></div>
+        <div class="stat"><b id="stFrames">–</b><i>frames</i></div>
+      </div>
+    </section>
+
+    <section style="margin-top:16px">
+      <h2>embed &amp; share</h2>
+      <div class="hint" style="margin-bottom:6px">point anything at these URLs (VLC, OBS, Home Assistant, browser):</div>
+      <div class="urlrow"><code id="urlMjpg"></code><button data-copy="urlMjpg">copy</button></div>
+      <div class="urlrow"><code id="urlHls"></code><button data-copy="urlHls">copy</button></div>
+      <div class="urlrow"><code id="urlSnap"></code><button data-copy="urlSnap">copy</button></div>
+      <div class="urlrow" style="margin-top:12px"><code id="urlRoom"></code><button data-copy="urlRoom">copy control room</button></div>
+      <div class="qrbox" style="margin-top:12px">
+        <img id="qrImg" alt="QR code for control room" src="">
+        <span class="hint">scan to open this control room on your phone<br>(same Wi-Fi / Tailscale network)</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ right column: controls ============ -->
+  <div>
+    <section>
+      <h2>capture settings</h2>
+      <div class="grid2">
+        <label class="f">device
+          <select id="cfgDevice"></select>
+        </label>
+        <label class="f">input format
+          <input type="text" id="cfgFmt" placeholder="auto">
+        </label>
+        <label class="f">resolution
+          <select id="cfgRes">
+            <option value="640x360">640×360</option>
+            <option value="640x480">640×480</option>
+            <option value="1280x720" selected>1280×720</option>
+            <option value="1920x1080">1920×1080</option>
+            <option value="custom">custom…</option>
+          </select>
+        </label>
+        <label class="f" id="customResWrap" style="display:none">custom W×H
+          <input type="text" id="cfgCustomRes" placeholder="800x600">
+        </label>
+        <label class="f">fps
+          <select id="cfgFps">
+            <option>5</option><option>10</option><option selected>15</option>
+            <option>20</option><option>24</option><option>25</option><option>30</option>
+          </select>
+        </label>
+        <label class="f">jpeg quality (1–31, low=good)
+          <input type="range" id="cfgQual" min="1" max="31" value="6">
+        </label>
+        <label class="f inline"><input type="checkbox" id="cfgHflip"> mirror horizontally</label>
+        <label class="f inline"><input type="checkbox" id="cfgVflip"> flip vertically</label>
+      </div>
+      <div class="row">
+        <button class="primary" id="btnApply">apply</button>
+        <label class="f inline hint"><input type="checkbox" id="cfgPersist"> persist to config file</label>
+      </div>
+      <div class="hint" id="applyMsg"></div>
+    </section>
+
+    <section style="margin-top:16px">
+      <h2>motion detection</h2>
+      <div class="row">
+        <label class="f inline"><input type="checkbox" id="cfgMotion"> enable</label>
+        <label class="f inline"><input type="checkbox" id="cfgMotionShots"> save shot on event</label>
+      </div>
+      <label class="f" style="margin-top:8px">sensitivity (scene score threshold)
+        <input type="range" id="cfgThresh" min="0.02" max="0.95" step="0.01" value="0.30">
+        <span class="hint" id="threshVal">0.30 — lower = more sensitive</span>
+      </label>
+      <ul id="motionLog"></ul>
+    </section>
+
+    <section style="margin-top:16px">
+      <h2>recordings &amp; shots</h2>
+      <div class="row"><button id="btnRefreshFiles">↻ refresh</button>
+        <span class="hint" id="recDirHint"></span></div>
+      <ul class="files" id="fileList"></ul>
+    </section>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+
+// ---- token handling: kept in localStorage, appended to every API/stream URL ----
+const TOK_KEY = 'camcast.token';
+function getTok() { return localStorage.getItem(TOK_KEY) || ""; }
+function api(path) {
+  const t = getTok();
+  return t ? path + (path.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(t) : path;
+}
+$("tokInput").value = getTok();
+$("tokSave").onclick = () => {
+  localStorage.setItem(TOK_KEY, $("tokInput").value.trim());
+  toast("token saved — reconnecting stream");
+  connectStream();
+};
+
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+async function jfetch(url, opts) {
+  const r = await fetch(api(url), opts);
+  if (r.status === 401) throw new Error("unauthorized — set the access token in the header");
+  if (!r.ok && !r.headers.get("content-type")?.includes("json")) throw new Error(r.status + " " + r.statusText);
+  return r.json();
+}
+
+// ---- live stream (mjpeg multipart via <img>, auto-reconnect) ----
+let streamSrc = "";
+function connectStream() {
+  const img = $("streamImg");
+  streamSrc = api("/stream.mjpg");
+  img.src = "";                      // force teardown
+  img.src = streamSrc;
+}
+$("streamImg").onerror = () => {
+  $("statePill").textContent = "stream lost — retrying";
+  $("statePill").className = "pill err";
+  setTimeout(connectStream, 2500);
+};
+$("streamImg").onload = () => { /* first part arrived */ };
+$("btnReloadStream").onclick = connectStream;
+
+// ---- status polling ----
+function fmtUptime(s) {
+  if (!s) return "–";
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? h + "h" + m + "m" : m ? m + "m" + (s % 60) + "s" : s + "s";
+}
+async function pollStatus() {
+  try {
+    const st = await jfetch("/api/status");
+    const pill = $("statePill");
+    pill.textContent = st.state + (st.deviceName ? " · " + st.deviceName : "");
+    pill.className = "pill " + (st.state === "running" ? "live" : st.state === "error" ? "err" : "");
+    $("recPill").style.display = st.recording ? "" : "none";
+    $("stFps").textContent = st.fps;
+    $("stKbps").textContent = st.kbps;
+    $("stViewers").textContent = st.viewers;
+    $("stUptime").textContent = fmtUptime(st.uptimeS);
+    $("stFrames").textContent = st.frames.toLocaleString();
+    $("recDirHint").textContent = st.recordingsDir;
+    // motion toggle state from server (config truth)
+    if (st.motion) {
+      $("cfgMotion").checked = st.motion.enabled;
+      $("cfgMotionShots").checked = st.motion.shots;
+      if (document.activeElement !== $("cfgThresh")) {
+        $("cfgThresh").value = st.motion.threshold;
+        $("threshVal").textContent = Number(st.motion.threshold).toFixed(2) + " — lower = more sensitive";
+      }
+    }
+    renderMotion(st.motion?.events || []);
+  } catch (err) {
+    const pill = $("statePill");
+    pill.textContent = "offline: " + err.message;
+    pill.className = "pill err";
+  }
+}
+
+function renderMotion(events) {
+  const ul = $("motionLog");
+  const recent = events.slice(-30).reverse();
+  ul.innerHTML = "";
+  if (!recent.length) {
+    ul.innerHTML = '<li class="hint">no motion events yet</li>';
+    return;
+  }
+  for (const e of recent) {
+    const li = document.createElement("li");
+    const t = new Date(e.t * 1000).toLocaleTimeString();
+    li.innerHTML = `<span>${t}</span><span class="score">score ${Number(e.score).toFixed(3)}</span>`;
+    ul.appendChild(li);
+  }
+}
+
+// ---- devices & config ----
+const RES = { "640x360": [640, 360], "640x480": [640, 480], "1280x720": [1280, 720], "1920x1080": [1920, 1080] };
+async function loadDevices() {
+  try {
+    const { devices, current } = await jfetch("/api/devices");
+    const sel = $("cfgDevice");
+    sel.innerHTML = "";
+    for (const d of devices) {
+      const o = document.createElement("option");
+      o.value = d.id;
+      o.textContent = d.name + " (" + d.id + ")";
+      if (d.id === current) o.selected = true;
+      sel.appendChild(o);
+    }
+  } catch { /* devices unavailable; keep select as-is */ }
+}
+async function loadConfig() {
+  try {
+    const { config: c } = await jfetch("/api/config");
+    $("cfgFmt").value = c.inputFormat || "";
+    $("cfgFps").value = String(c.fps);
+    $("cfgQual").value = c.jpegQuality ?? 6;
+    $("cfgHflip").checked = !!c.hflip;
+    $("cfgVflip").checked = !!c.vflip;
+    const key = c.width + "x" + c.height;
+    if (RES[key]) { $("cfgRes").value = key; }
+    else { $("cfgRes").value = "custom"; $("customResWrap").style.display = ""; $("cfgCustomRes").value = key; }
+  } catch { /* ignore */ }
+}
+$("cfgRes").onchange = () => {
+  $("customResWrap").style.display = $("cfgRes").value === "custom" ? "" : "none";
+};
+$("cfgThresh").oninput = () => {
+  $("threshVal").textContent = Number($("cfgThresh").value).toFixed(2) + " — lower = more sensitive";
+};
+
+$("btnApply").onclick = async () => {
+  const msg = $("applyMsg");
+  msg.textContent = "applying…";
+  let w = 0, h = 0;
+  if ($("cfgRes").value === "custom") {
+    const m = /^(\d{2,5})\s*[x×]\s*(\d{2,5})$/.exec($("cfgCustomRes").value.trim());
+    if (!m) { msg.textContent = "custom resolution must look like 1280x720"; return; }
+    w = Number(m[1]); h = Number(m[2]);
+  } else [w, h] = RES[$("cfgRes").value];
+  const body = {
+    device: $("cfgDevice").value || undefined,
+    inputFormat: $("cfgFmt").value.trim() || null,
+    width: w, height: h,
+    fps: Number($("cfgFps").value),
+    jpegQuality: Number($("cfgQual").value),
+    hflip: $("cfgHflip").checked, vflip: $("cfgVflip").checked,
+    motion: $("cfgMotion").checked,
+    motionShots: $("cfgMotionShots").checked,
+    motionThreshold: Number($("cfgThresh").value),
+    persist: $("cfgPersist").checked,
+  };
+  for (const k of Object.keys(body)) if (body[k] === undefined) delete body[k];
+  try {
+    const r = await jfetch("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    msg.textContent = r.restarted ? "applied — camera restarting…" : "applied";
+    toast(r.restarted ? "capture settings changed — restarting pipeline" : "settings applied");
+    setTimeout(() => { connectStream(); pollStatus(); }, r.restarted ? 2500 : 200);
+  } catch (err) { msg.textContent = "failed: " + err.message; }
+};
+
+// ---- record / snapshot ----
+$("btnRec").onclick = async () => {
+  const on = $("btnRec").classList.toggle("danger-on");
+  try {
+    await jfetch("/api/record", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: on ? "start" : "stop" }),
+    });
+    $("btnRec").textContent = on ? "⏹ stop record" : "⏺ record";
+    toast(on ? "recording to " : "recording stopped");
+    if (!on) setTimeout(refreshFiles, 1500);
+  } catch (err) {
+    $("btnRec").classList.toggle("danger-on");
+    toast("record failed: " + err.message);
+  }
+};
+$("btnSnap").onclick = async () => {
+  try {
+    const r = await jfetch("/api/snapshot", { method: "POST" });
+    toast("saved " + r.name);
+    refreshFiles();
+  } catch (err) { toast("snapshot failed: " + err.message); }
+};
+
+// ---- recordings browser ----
+function humanSize(n) {
+  if (n > 1048576) return (n / 1048576).toFixed(1) + " MB";
+  if (n > 1024) return (n / 1024).toFixed(0) + " KB";
+  return n + " B";
+}
+async function refreshFiles() {
+  try {
+    const data = await jfetch("/api/recordings");
+    const ul = $("fileList");
+    ul.innerHTML = "";
+    const all = [...(data.recordings || []), ...(data.shots || [])]
+      .sort((a, b) => b.mtime - a.mtime).slice(0, 60);
+    if (!all.length) { ul.innerHTML = '<li class="hint">nothing recorded yet</li>'; return; }
+    for (const f of all) {
+      const li = document.createElement("li");
+      const a = document.createElement("a");
+      a.href = api("/api/recordings/file/" + encodeURIComponent(f.dir + "/" + f.name));
+      a.target = "_blank";
+      a.textContent = f.name;
+      const s = document.createElement("span");
+      s.className = "size";
+      s.textContent = humanSize(f.size);
+      li.append(a, s);
+      ul.appendChild(li);
+    }
+  } catch { /* ignore */ }
+}
+$("btnRefreshFiles").onclick = refreshFiles;
+
+// ---- embed URLs + QR ----
+function buildUrls() {
+  const base = location.origin;
+  const t = getTok();
+  const q = t ? (base.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(t) : "";
+  $("urlMjpg").textContent = base + "/stream.mjpg" + q;
+  $("urlHls").textContent = base + "/hls/index.m3u8" + q;
+  $("urlSnap").textContent = base + "/snapshot.jpg" + q;
+  $("urlRoom").textContent = base + location.pathname + q;
+  $("qrImg").src = api("/api/qrcode?text=" + encodeURIComponent(base + location.pathname + q) + "&scale=4");
+}
+document.querySelectorAll("[data-copy]").forEach((b) => {
+  b.onclick = async () => {
+    await navigator.clipboard.writeText($(b.dataset.copy).textContent);
+    toast("copied");
+  };
+});
+
+// ---- boot ----
+buildUrls();
+loadDevices();
+loadConfig();
+connectStream();
+pollStatus();
+refreshFiles();
+setInterval(pollStatus, 2000);
+setInterval(buildUrls, 30000);
+window.addEventListener("resize", buildUrls);
+</script>
+</body>
+</html>

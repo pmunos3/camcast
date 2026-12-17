@@ -1,0 +1,13 @@
+[Unit]
+Description=Camcast IP webcam server
+Documentation=https://github.com/pmunos3/camcast
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/camcast run
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
