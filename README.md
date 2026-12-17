@@ -25,6 +25,21 @@ UVC webcams allow exactly **one** client process on the device node. Every
 Camcast opens the camera **once** and fans out inside ffmpeg's `split`
 filtergraph, so a hundred viewers cost one capture pipeline.
 
+## Install
+
+Grab the binary for your platform from the [releases page](https://github.com/pmunos3/camcast/releases)
+(releases ship prebuilt binaries + `checksums.txt`):
+
+| Platform | Asset | After unpack |
+|---|---|---|
+| Linux x64 | `camcast-*-linux-x64.tar.gz` | `./camcast run` |
+| Linux arm64 | `camcast-*-linux-arm64.tar.gz` | `./camcast run` |
+| Windows x64 | `camcast-*-windows-x64.zip` | `camcast.exe run` |
+| macOS arm64 | `camcast-*-macos-arm64.tar.gz` | `./camcast run` |
+
+The only runtime requirement is **ffmpeg** on `PATH` (or point at it with
+`--ffmpeg <path>`). Verify a download with `sha256sum -c checksums.txt`.
+
 ## Quick start
 
 ```sh
