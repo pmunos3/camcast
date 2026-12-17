@@ -74,6 +74,7 @@ jobs:
           ls -la dist/
 
       - uses: actions/upload-artifact@v4
+        if: matrix.archive == 'tar'
         with:
           name: camcast-${{ matrix.name }}
           path: dist/camcast-*.tar.gz
