@@ -109,9 +109,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          REPO="$GITHUB_REPOSITORY"
           TAG="${{ inputs.tag || github.ref_name }}"
           # create the release if the tag was pushed without one
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --generate-notes
-          gh release upload "$TAG" assets/* --clobber
+          gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 || gh release create "$TAG" -R "$REPO" --generate-notes
+          gh release upload "$TAG" assets/* -R "$REPO" --clobber
           echo "--- assets now on $TAG:"
-          gh release view "$TAG" --json assets -q '.assets[].name'
+          gh release view "$TAG" -R "$REPO" --json assets -q '.assets[].name'
