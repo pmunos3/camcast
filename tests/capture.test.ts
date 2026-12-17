@@ -59,5 +59,7 @@ test("MjpegParser ignores leading garbage", () => {
 test("escFilterPath quotes and escapes", () => {
   expect(escFilterPath("/tmp/a b/motion.log")).toBe("'/tmp/a b/motion.log'");
   expect(escFilterPath("/tmp/it's.log")).toBe("'/tmp/it\\'s.log'");
-  expect(escFilterPath("C:\\Users\\x\\log.txt")).toBe("'C:/Users/x/log.txt'");
+  // Windows drive-letter colon must be backslash-escaped: ffmpeg's option
+  // parser splits file= values on ':' and ignores the surrounding quotes.
+  expect(escFilterPath("C:\\Users\\x\\log.txt")).toBe("'C\\:/Users/x/log.txt'");
 });

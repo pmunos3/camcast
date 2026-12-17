@@ -55,9 +55,18 @@ export class MjpegParser {
   }
 }
 
-/** Escape a path for use inside an ffmpeg filtergraph string (metadata=print:file=…). */
+/** Escape a path for use inside an ffmpeg filtergraph string (metadata=print:file=…).
+ *
+ * Two escaping layers matter: the filtergraph parser honors '…' quoting for
+ * , ; [ ] — but the option parser that splits file= values on ':' does NOT
+ * honor those quotes; it only honors backslash escapes. Windows paths contain
+ * a drive-letter colon (C:/…), so an unescaped colon makes the whole graph
+ * fail to parse with "Invalid argument" (observed: ffmpeg 9.1 / Windows 11,
+ * camcast 0.1.0 motion branch). POSIX tmp paths never contain a colon, so
+ * this is a no-op on Linux/macOS.
+ */
 export function escFilterPath(p: string): string {
-  return "'" + p.replaceAll("\\", "/").replace(/'/g, "\\'") + "'";
+  return "'" + p.replaceAll("\\", "/").replaceAll(":", "\\:").replace(/'/g, "\\'") + "'";
 }
 
 export interface CapturePaths {
