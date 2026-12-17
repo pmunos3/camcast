@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  DEFAULTS, sanitizeConfig, captureAffectingChanges,
+  DEFAULTS, sanitizeConfig, captureAffectingChanges, exposureWarning, isLoopbackBind,
   saveConfigFile, loadConfigFile, configFilePath,
 } from "../src/config";
 
@@ -55,7 +55,7 @@ test("captureAffectingChanges only flags capture fields", () => {
   expect(captureAffectingChanges(base, { device: "/dev/video9" })).toBe(true);
   expect(captureAffectingChanges(base, { motion: false })).toBe(true); // base default is true
   expect(captureAffectingChanges(base, { jpegQuality: 5 })).toBe(false);
-  expect(captureAffectingChanges(base, { token: "***" })).toBe(false);
+  expect(captureAffectingChanges(base, { token: "x" })).toBe(false);
   expect(captureAffectingChanges(base, { maxClients: 8 })).toBe(false);
 });
 
@@ -73,4 +73,23 @@ test("loadConfigFile tolerates garbage", () => {
   const { writeFileSync } = require("node:fs");
   writeFileSync(configFilePath(), "{not json!!", "utf8");
   expect(loadConfigFile()).toEqual({});
+});
+
+test("isLoopbackBind detects local-only binds", () => {
+  expect(isLoopbackBind("127.0.0.1")).toBe(true);
+  expect(isLoopbackBind("127.0.5.3")).toBe(true);
+  expect(isLoopbackBind("localhost")).toBe(true);
+  expect(isLoopbackBind("::1")).toBe(true);
+  expect(isLoopbackBind("[::1]")).toBe(true);
+  expect(isLoopbackBind("0.0.0.0")).toBe(false);
+  expect(isLoopbackBind("192.168.1.5")).toBe(false);
+});
+
+test("exposureWarning flags network binds without a token", () => {
+  const posture = (bind: string, sess: string) => ({ bind, token: sess });
+  expect(exposureWarning(posture("0.0.0.0", ""))).toContain("no access token");
+  expect(exposureWarning(posture("192.168.1.5", ""))).toContain("no access token");
+  expect(exposureWarning(posture("0.0.0.0", "s3cr3t"))).toBeNull();
+  expect(exposureWarning(posture("127.0.0.1", ""))).toBeNull();
+  expect(exposureWarning(posture("localhost", ""))).toBeNull();
 });

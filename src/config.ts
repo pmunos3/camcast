@@ -137,3 +137,22 @@ export function captureAffectingChanges(before: CamcastConfig, after: Partial<Ca
   }
   return false;
 }
+
+/** True when the bind address only accepts connections from this machine. */
+export function isLoopbackBind(bind: string): boolean {
+  const b = bind.trim().toLowerCase();
+  return b === "localhost" || b === "::1" || b === "[::1]" || /^127\./.test(b);
+}
+
+/**
+ * Exposure posture warning: non-null when the server is reachable from
+ * outside this machine but no access token is configured. The app cannot
+ * know a user's network (home LAN, office, VPS, mesh), so it never blocks
+ * startup — it tells them, and doctor reports the same posture.
+ */
+export function exposureWarning(cfg: Pick<CamcastConfig, "bind" | "token">): string | null {
+  if (isLoopbackBind(cfg.bind)) return null;
+  if (cfg.token) return null;
+  return `bound to ${cfg.bind} with no access token — anyone who can reach this machine can view and control the camera. `
+    + `Set a token (--token <secret> or CAMCAST_TOKEN) or go local-only with --bind 127.0.0.1.`;
+}

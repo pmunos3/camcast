@@ -1,6 +1,6 @@
 {
   "name": "camcast",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Turn any USB camera into an IP webcam — MJPEG, HLS, snapshots, motion detection and a web control room. One binary for Linux, Windows and macOS.",
   "module": "src/cli.ts",
   "type": "module",

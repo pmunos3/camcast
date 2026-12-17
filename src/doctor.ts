@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, writeFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import type { CamcastConfig } from "./config";
+import { exposureWarning, isLoopbackBind, type CamcastConfig } from "./config";
 import { listDevices, resolveDevice } from "./devices";
 import { CapturePipeline } from "./capture";
 
@@ -121,6 +121,22 @@ export async function runDoctor(cfg: CamcastConfig): Promise<number> {
       critical: false,
       detail: existsSync(cfg.loopback) ? `${cfg.loopback} exists` : `${cfg.loopback} not present`,
       hint: existsSync(cfg.loopback) ? undefined : "sudo modprobe v4l2loopback (Arch: pacman -S v4l2loopback-dkms)",
+    });
+  }
+
+  // 8. exposure posture (informational — the app can't know your network)
+  {
+    const warn = exposureWarning(cfg);
+    checks.push({
+      name: "exposure",
+      ok: warn === null,
+      critical: false,
+      detail: warn === null
+        ? (isLoopbackBind(cfg.bind)
+            ? `bound to ${cfg.bind} — local clients only`
+            : `bound to ${cfg.bind} — access token required`)
+        : `bound to ${cfg.bind} with no token — the camera is open to anything that can reach this host`,
+      hint: warn === null ? undefined : "set a token (--token <secret> or CAMCAST_TOKEN), or go local-only with --bind 127.0.0.1",
     });
   }
 

@@ -62,6 +62,25 @@ Common flags: `--port`, `--bind`, `--device`, `--width`, `--height`, `--fps`,
 DirectShow name, on macOS the AVFoundation index. Names are not resolved
 to paths on Linux; pass the node.
 
+## Security & exposure
+
+camcast binds `0.0.0.0` by default so other devices (OBS, phones, Home
+Assistant, VLC) can reach it — that is the point on a trusted home
+network, but the app cannot know your network, so it reports the
+posture instead of guessing: `camcast doctor` shows it as a check, and
+`camcast run` prints a `[!] SECURITY` warning at startup when the
+server is reachable from outside this machine with no token set.
+
+| Posture | Setup |
+|---|---|
+| Local only | `--bind 127.0.0.1` — nothing off this machine can connect |
+| Network + auth | default bind + a token (`--token` or `CAMCAST_TOKEN`); the web UI and QR pairing handle it for you |
+| Internet | keep the port off the public internet — reverse proxy with TLS (Caddy/nginx) or a mesh/VPN (Tailscale, WireGuard) — plus a token either way |
+
+For programmatic clients prefer the `X-Camcast-Token` header over a
+query-string token: query strings leak into access logs, proxy logs and
+browser history. See Endpoints below for the exact rules.
+
 ## Endpoints
 
 | Path | What |

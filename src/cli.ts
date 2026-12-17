@@ -14,7 +14,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import pkg from "../package.json" with { type: "json" };
 import {
-  DEFAULTS, type CamcastConfig, loadConfigFile, sanitizeConfig, saveConfigFile, configFilePath,
+  DEFAULTS, type CamcastConfig, loadConfigFile, sanitizeConfig, saveConfigFile, configFilePath, exposureWarning,
 } from "./config";
 import { listDevices, resolveDevice } from "./devices";
 import { CapturePipeline, grabSnapshot } from "./capture";
@@ -178,6 +178,11 @@ export async function cmdRun(args: CliArgs): Promise<number> {
   console.log(`  snapshot       ${server.url}/snapshot.jpg`);
   if (cfg.token) {
     console.log(`  token required — append ?token=YOURTOKEN to URLs`);
+  }
+  const exposure = exposureWarning(cfg);
+  if (exposure) {
+    console.log(``);
+    console.log(`  [!] SECURITY: ${exposure}`);
   }
   console.log(`  recordings     ${cfg.recordingsDir}`);
   console.log(`  config file    ${configFilePath()}${""}`);

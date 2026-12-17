@@ -12,7 +12,7 @@ import { startServer, type ServerHandle } from "../src/server";
  */
 let srv: ServerHandle;
 let dir = "";
-const TOK = "***";
+const TOK = "sekrit";
 
 function makeCfg(overrides: Partial<CamcastConfig> = {}): CamcastConfig {
   return sanitizeConfig({
