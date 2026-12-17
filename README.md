@@ -57,6 +57,11 @@ Common flags: `--port`, `--bind`, `--device`, `--width`, `--height`, `--fps`,
 `CAMCAST_BIND`, `CAMCAST_DEVICE`, `CAMCAST_TOKEN`, `CAMCAST_WIDTH`,
 `CAMCAST_HEIGHT`, `CAMCAST_FPS`.
 
+`--device` takes a platform-native identifier — on Linux a node path
+(`/dev/video0`, as printed by `camcast devices`), on Windows the exact
+DirectShow name, on macOS the AVFoundation index. Names are not resolved
+to paths on Linux; pass the node.
+
 ## Endpoints
 
 | Path | What |
