@@ -69,7 +69,7 @@ jobs:
           if [ "${{ matrix.archive }}" = "tar" ]; then
             tar czf "dist/camcast-${VERSION}-${{ matrix.name }}.tar.gz" -C pkg "$(basename "$STAGE")"
           else
-            (cd pkg && zip -q "../dist/camcast-${VERSION}-${{ matrix.name }}.zip" "$(basename "$STAGE")")
+            (cd pkg && zip -qr "../dist/camcast-${VERSION}-${{ matrix.name }}.zip" "$(basename "$STAGE")")
           fi
           ls -la dist/
 
