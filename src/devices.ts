@@ -13,13 +13,28 @@ export interface CameraDevice {
   platform: string;
 }
 
-/** Parse `ffmpeg -f dshow -list_devices true -i dummy` stderr into video device names. */
+/** Parse `ffmpeg -f dshow -list_devices true -i dummy` stderr into video device names.
+ *
+ * Two output formats exist across ffmpeg versions:
+ *  - legacy: a "DirectShow video devices" banner, then bare "Name" lines per section;
+ *  - modern (observed on ffmpeg 9.1 / Windows): no banners at all — every device
+ *    line ends with "(video)", "(audio)" or "(none)", e.g.
+ *    [in#0 @ 0x..] "OBSBOT Meet 2 StreamCamera" (video)
+ * The modern form is detected per line and wins when it matches; the legacy
+ * banner logic remains for older builds.
+ */
 export function parseDshowList(stderr: string): string[] {
   const out: string[] = [];
+  const modern = /"([^"]+)"\s*\((video|audio|none)\)\s*$/;
   let inVideo = false;
   for (const raw of stderr.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
+    const m = line.match(modern);
+    if (m) {
+      if (m[2] === "video" && !/^dummy$/i.test(m[1])) out.push(m[1]);
+      continue;
+    }
     if (/DirectShow (video|input) devices/i.test(line)) {
       inVideo = /video/i.test(line);
       continue;
@@ -29,8 +44,8 @@ export function parseDshowList(stderr: string): string[] {
       continue;
     }
     if (inVideo) {
-      const m = line.match(/"([^"]+)"/);
-      if (m && !/^dummy$/i.test(m[1])) out.push(m[1]);
+      const q = line.match(/"([^"]+)"/);
+      if (q && !/^dummy$/i.test(q[1])) out.push(q[1]);
     }
   }
   return [...new Set(out)];
