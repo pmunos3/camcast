@@ -1,5 +1,29 @@
 import { test, expect } from "bun:test";
-import { MjpegParser, escFilterPath } from "../src/capture";
+import { MjpegParser, escFilterPath, CapturePipeline } from "../src/capture";
+import { DEFAULTS } from "../src/config";
+import type { CamcastConfig } from "../src/config";
+
+/** Minimal pipeline for pure-arg tests (hls off → no fs side effects). */
+function argPipeline(over: Partial<CamcastConfig> = {}): CapturePipeline {
+  return new CapturePipeline({ ...DEFAULTS, hls: false, ...over } as CamcastConfig, "testcam");
+}
+
+test("win32 input args request resolution and framerate explicitly", () => {
+  const args = argPipeline({ width: 1280, height: 720, fps: 60 }).inputArgs("win32");
+  expect(args).toContain("-video_size");
+  expect(args[args.indexOf("-video_size") + 1]).toBe("1280x720");
+  expect(args).toContain("-framerate");
+  expect(args[args.indexOf("-framerate") + 1]).toBe("60");
+  // mode options must precede -i
+  expect(args.indexOf("-framerate")).toBeLessThan(args.indexOf("-i"));
+});
+
+test("linux input args keep v4l2 mode request", () => {
+  const args = argPipeline({ fps: 30 }).inputArgs("linux");
+  expect(args[0]).toBe("-f");
+  expect(args[1]).toBe("v4l2");
+  expect(args).toContain("-framerate");
+});
 
 /** Build a fake JPEG: SOI + payload (with 0xff fill bytes) + EOI. */
 function fakeJpeg(payloadLen: number): Buffer {

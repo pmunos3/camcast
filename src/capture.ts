@@ -226,12 +226,15 @@ export class CapturePipeline extends EventEmitter {
 
   // ------------------------------------------------------------------ ffmpeg
 
-  inputArgs(): string[] {
+  inputArgs(platform: string = process.platform): string[] {
     const c = this.cfg;
-    if (process.platform === "win32") {
-      return ["-f", "dshow", "-i", `video=${c.device}`];
+    if (platform === "win32") {
+      // request the capture mode explicitly — dshow otherwise keeps the
+      // camera's default mode (often 30fps) and the fps filter just resamples
+      return ["-f", "dshow", "-video_size", `${c.width}x${c.height}`, "-framerate", String(c.fps),
+        "-i", `video=${c.device}`];
     }
-    if (process.platform === "darwin") {
+    if (platform === "darwin") {
       return ["-f", "avfoundation", "-i", c.device];
     }
     const args = ["-f", "v4l2", "-video_size", `${c.width}x${c.height}`, "-framerate", String(c.fps)];
